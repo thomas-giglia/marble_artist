@@ -9,7 +9,7 @@ ROBOT_ID = 42
 
 # Each zone: which marker it uses, and where the objective point is relative
 # to that marker, in the marker's own frame ("right" / "down" / "center").
-LOADING_OFFSET_CM = 6    # loading zones: 10 cm to the right of the marker
+LOADING_OFFSET_CM = 10    # loading zones: 10 cm to the right of the marker
 DRAWING_OFFSET_CM = 12    # drawing zone: 16 cm down from the marker
 DOCK_OFFSET_CM = 20
 PEN_FORWARD_CM = 20    # robot's drawing point: 21.75 cm forward of marker center
@@ -33,7 +33,7 @@ STATE_TO_ZONE = {
     "DRAWING": "DRAW", "DOCKING": "DOCK",
 }
 
-BROKER = "localhost"   # use the Mac's LAN IP from other devices
+BROKER = "localhost"   
 PORT = 1883
 TOPIC_STATE = "robot/state"    # tracker LISTENS here (robot publishes its state)
 TOPIC_TARGET = "robot/target"  # tracker PUBLISHES here (distance + direction)
