@@ -14,7 +14,7 @@ last = None
 was_down = set()
 try:
     while True:
-        cmd = next((c for c in "wsad" if down(c)), "x")
+        cmd = next((c for c in "wsad" if down(c)), ":")
         sock.sendto(cmd.encode(), BOT)
         if cmd != last:
             print(cmd)
