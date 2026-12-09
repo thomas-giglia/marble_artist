@@ -1,0 +1,172 @@
+# main.py - autonomous marble robot.
+#
+# 1. Connect to Wi-Fi + MQTT, publish state IDLE.
+# 2. Wait for robot/loading: {"A":"red","B":"green","C":"blue"}
+# 3. For each zone A, B, C in order:
+#      load that color in the carriage, publish the zone as our state,
+#      drive there using robot/target from the camera, drop the marble.
+# 4. Drive to DOCK, then straight to DRAW so it lines up with the
+#    receptacle, wait for robot/draw, then drop marbles in that order
+#    to fill the 3x3 grid (its numbers stand for marble colors).
+# 5. Publish DONE, then wait for the next loading message.
+#
+# Needs on the board: config.py, secrets.py, marble.py, drive.py, net.py, nav.py
+import time
+import config as C
+from marble import Marble
+from drive import Motors
+from net import Net
+import nav
+
+
+def wait_for_loading(net):
+    net.loading = None
+    net.set_state(C.IDLE_STATE)
+    print("\nWaiting for a loading plan on '{}'...".format(C.TOPIC_LOADING))
+    while net.loading is None:
+        net.poll()
+        time.sleep_ms(50)
+    plan = net.loading
+    net.loading = None   # so the next run needs a new message
+
+    for zone in C.DROP_ZONES:
+        color = plan.get(zone)
+        if color is None:
+            print("  WARNING: no color for zone {} - will visit but not drop".format(zone))
+        elif not Marble.has(color):
+            print("  WARNING: '{}' for zone {} is not in CARRIAGE_SLOTS {} - will visit "
+                  "but not drop".format(color, zone, C.CARRIAGE_SLOTS))
+    return plan
+
+
+# ---------------- Drawing ----------------
+def draw_color(number):
+    """Turn a color number from robot/draw into a carriage color.
+    Example: draw_color(2) -> "green" (see DRAW_COLORS in config.py).
+    Returns None if the number isn't in the table."""
+    try:
+        return C.DRAW_COLORS.get(int(number))
+    except (ValueError, TypeError):
+        return None
+
+
+def wait_for_draw(net):
+    """Wait up to DRAW_WAIT_S for a robot/draw message. Returns it, or None.
+    A message that arrived earlier in the run counts too."""
+    if net.draw is None:
+        print("  Waiting for a draw message on '{}'...".format(C.TOPIC_DRAW))
+    t0 = time.ticks_ms()
+    while net.draw is None:
+        if time.ticks_diff(time.ticks_ms(), t0) > C.DRAW_WAIT_S * 1000:
+            print("  No draw message after {} s".format(C.DRAW_WAIT_S))
+            return None
+        net.poll()
+        time.sleep_ms(50)
+    msg = net.draw
+    net.draw = None   # so the next run needs a new message
+    return msg
+
+
+def draw_numbers(msg):
+    """Pull the color numbers out of a robot/draw message, in drop order.
+    Works for a flat list [1,2,3,...], a 3x3 list [[1,2,3],[4,1,2],[3,4,1]]
+    (read row by row), a string "123412341", or a dict holding one of those."""
+    numbers = []
+    if isinstance(msg, dict):
+        # e.g. {"grid": [...]}: use the first value that holds the numbers
+        for value in msg.values():
+            if isinstance(value, (list, str, int)):
+                return draw_numbers(value)
+        return numbers
+    if isinstance(msg, list):
+        for item in msg:
+            if isinstance(item, list):        # one row of the 3x3 grid
+                for cell in item:
+                    numbers.append(cell)
+            else:
+                numbers.append(item)
+        return numbers
+    # a string or a number: every digit is one marble
+    for ch in str(msg):
+        if ch.isdigit():
+            numbers.append(int(ch))
+    return numbers
+
+
+def draw(net, motors, marble):
+    """Parked at the receptacle: drop the marbles in order to fill the grid."""
+    msg = wait_for_draw(net)
+    if msg is None:
+        return
+    print("  Draw message:", msg)
+
+    # Turn the numbers into colors. Check them ALL before dropping anything:
+    # one wrong marble would shift every later marble into the wrong cell.
+    numbers = draw_numbers(msg)
+    colors = []
+    for n in numbers:
+        color = draw_color(n)
+        if color is None or not Marble.has(color):
+            print("  ERROR: color number {} isn't in DRAW_COLORS {} - not drawing"
+                  .format(n, C.DRAW_COLORS))
+            return
+        colors.append(color)
+    if len(colors) != C.GRID_CELLS:
+        print("  WARNING: {} marbles in the message, the grid has {} cells".format(
+            len(colors), C.GRID_CELLS))
+    print("  Drop order:", colors)
+
+    # Drop them one at a time
+    for i in range(len(colors)):
+        print("  Marble {}/{}: {}".format(i + 1, len(colors), colors[i].upper()))
+        marble.load(colors[i])
+        marble.drop()
+        # wait for the marble to settle, keeping MQTT alive meanwhile
+        t0 = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), t0) < C.DRAW_DROP_GAP_MS:
+            net.poll()
+            time.sleep_ms(50)
+    print("  Drawing done")
+
+
+def run_mission(net, motors, marble, plan):
+    for zone in C.DROP_ZONES:
+        color = plan.get(zone)
+        print("\n=== Zone {}: {} ===".format(zone, color))
+        if color and Marble.has(color):
+            marble.load(color)
+        net.set_state(zone)
+        arrived = nav.go_to(net, motors, zone)
+        if not arrived:
+            print("  Didn't reach {} - skipping the drop".format(zone))
+        elif color and Marble.has(color):
+            marble.drop()
+
+    print("\n=== Drawing zone ===")
+    if nav.go_to_draw(net, motors):     # DOCK first, then DRAW
+        draw(net, motors, marble)
+
+    net.set_state(C.DONE_STATE)
+    print("\nMission done.")
+
+
+def main():
+    motors = Motors()       # first, so the wheels can't creep
+    marble = Marble()
+    net = Net(on_lost=motors.stop)
+    try:
+        net.connect()
+        while True:
+            plan = wait_for_loading(net)
+            run_mission(net, motors, plan=plan, marble=marble)
+    except KeyboardInterrupt:
+        print("Stopped.")
+    finally:
+        motors.stop()
+        motors.off()
+        marble.off()
+        net.close()
+
+
+main()
+
