@@ -2,7 +2,7 @@
 import math
 import time
 from machine import Pin, PWM
-import auto_bot.config as C
+import config as C
 
 
 class Servo:

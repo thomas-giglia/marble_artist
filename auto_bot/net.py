@@ -2,14 +2,15 @@
 #
 #   PUBLISH  robot/state    "A" / "B" / "C" / "DRAW" / "IDLE" / "DONE"
 #   LISTEN   robot/target   {"z":"A","d":21,"b":135,"t":-40}   (camera, 5 Hz)
-#   LISTEN   robot/loading  {"A":"red","B":"green","C":"black"}
+#   LISTEN   robot/zone  {"A":"red","B":"green","C":"black"}
 #                           ("white" is treated as "black", see COLOR_ALIASES)
 #   LISTEN   robot/draw     drawing instructions (format TBD, stored as-is)
+#   LISTEN   robot/loading  load to a slot (red, green, blue and black)
 import json
 import time
 import network
 from umqtt.simple import MQTTClient
-import auto_bot.config as C
+import config as C
 import secrets
 
 
@@ -23,7 +24,7 @@ def parse_target(text):
         return None
 
 
-def parse_loading(text):
+def parse_zone(text):
     """Loading message -> {"A": "red", ...} or None.
     Accepts curly quotes too, in case someone types it in a word processor."""
     for q in ("“", "”", "‘", "’"):
@@ -63,8 +64,10 @@ class Net:
         self.target = None      # latest camera reading (dict) for any zone
         self.target_ms = 0      # when it arrived
         self.target_seq = 0     # counts readings, so callers can spot new ones
-        self.loading = None     # latest loading plan (dict), None until one arrives
+        self.zone = None        # latest loading plan (dict), None until one arrives
         self.draw = None        # latest robot/draw message, None until one arrives
+        self.load = None        # Latest load published if in list
+        self.exit_load = False  # When to exit loading stage
 
     # ---------------- connection ----------------
     def _connect_wifi(self, timeout_ms=15000):
@@ -91,6 +94,7 @@ class Net:
         c.connect()
         c.subscribe(C.TOPIC_TARGET)
         c.subscribe(C.TOPIC_LOADING)
+        c.subscribe(C.TOPIC_ZONE)
         c.subscribe(C.TOPIC_DRAW)
         print("MQTT connected to {}:{} as {}".format(secrets.mqtt_url, secrets.port, C.CLIENT_ID))
         self.client = c
@@ -133,12 +137,20 @@ class Net:
             else:
                 print("Bad target message:", text)
         elif topic == C.TOPIC_LOADING:
-            plan = parse_loading(text)
-            if plan:
-                print("Loading plan received:", plan)
-                self.loading = plan
+            color = text.strip().strip('"').lower()
+            if color in C.CARRIAGE_SLOTS:
+                self.load = color
+            elif color == "done":
+                self.exit_load = True
             else:
-                print("Bad loading message (need JSON like "
+                print("Unknown color:", color)
+        elif topic == C.TOPIC_ZONE:
+            plan = parse_zone(text)
+            if plan:
+                print("ZONE plan received:", plan)
+                self.zone = plan
+            else:
+                print("Bad Zone message (need JSON like "
                       '{"A":"red","B":"green","C":"blue"}):', text)
         elif topic == C.TOPIC_DRAW:
             # Saved for the drawing part (main.py -> draw()), which reads it
@@ -166,6 +178,15 @@ class Net:
         if time.ticks_diff(time.ticks_ms(), self.target_ms) > C.TARGET_TIMEOUT_MS:
             return None
         return t
+
+
+    # ---------------- Loading ----------------
+
+    def load_color(self):
+        return self.load
+    
+    def exit(self):
+        return self.exit_load
 
     # ---------------- state ----------------
     def set_state(self, state):

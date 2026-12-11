@@ -11,7 +11,7 @@
 #
 # The DRAW zone uses go_to_draw(): DOCK first, then DRAW (bottom of this file).
 import time
-import auto_bot.config as C
+import config as C
 
 
 def clamp(x, lo, hi):

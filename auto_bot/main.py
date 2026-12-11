@@ -1,7 +1,7 @@
 # main.py - autonomous marble robot.
 #
 # 1. Connect to Wi-Fi + MQTT, publish state IDLE.
-# 2. Wait for robot/loading: {"A":"red","B":"green","C":"blue"}
+# 2. Wait for robot/zone: {"A":"red","B":"green","C":"blue"}
 # 3. For each zone A, B, C in order:
 #      load that color in the carriage, publish the zone as our state,
 #      drive there using robot/target from the camera, drop the marble.
@@ -19,15 +19,15 @@ from net import Net
 import nav
 
 
-def wait_for_loading(net):
-    net.loading = None
+def wait_for_zones(net):
+    net.zone = None
     net.set_state(C.IDLE_STATE)
-    print("\nWaiting for a loading plan on '{}'...".format(C.TOPIC_LOADING))
-    while net.loading is None:
+    print("\nWaiting for a dropping plan on '{}'...".format(C.TOPIC_ZONE))
+    while net.zone is None:
         net.poll()
         time.sleep_ms(50)
-    plan = net.loading
-    net.loading = None   # so the next run needs a new message
+    plan = net.zone
+    net.zone = None   # so the next run needs a new message
 
     for zone in C.DROP_ZONES:
         color = plan.get(zone)
@@ -157,7 +157,15 @@ def main():
     try:
         net.connect()
         while True:
-            plan = wait_for_loading(net)
+            while not net.exit():
+                net.poll()
+                color = net.load_color()
+                if color is not None:
+                    net.load = None
+                    marble.load(color)
+                time.sleep_ms(50)
+            net.exit_load = False   # reset so the next mission waits for a new "done"
+            plan = wait_for_zones(net)
             run_mission(net, motors, plan=plan, marble=marble)
     except KeyboardInterrupt:
         print("Stopped.")

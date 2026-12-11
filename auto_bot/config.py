@@ -62,8 +62,9 @@ DROP_HOLD_MS = 500      # time held open so the marble falls clear
 CLIENT_ID = "marble-bot"
 TOPIC_STATE = "robot/state"      # we PUBLISH the zone we're heading for
 TOPIC_TARGET = "robot/target"    # we LISTEN: {"z":"A","d":21,"b":135,"t":-40}
-TOPIC_LOADING = "robot/loading"  # we LISTEN: {"A":"red","B":"green","C":"blue"}
+TOPIC_ZONE = "robot/zone"        # we LISTEN: {"A":"red","B":"green","C":"blue"}
 TOPIC_DRAW = "robot/draw"        # we LISTEN: drawing instructions (format TBD)
+TOPIC_LOADING = "robot/loading"  # we LISTEN: receives color to change slot
 
 # Drawing = dropping marbles into the receptacle, in order, to fill a
 # 3x3 grid. robot/draw gives the order as color numbers, e.g.
