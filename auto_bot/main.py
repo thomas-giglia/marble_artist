@@ -69,8 +69,10 @@ def wait_for_draw(net):
 
 def draw_numbers(msg):
     """Pull the color numbers out of a robot/draw message, in drop order.
-    Works for a flat list [1,2,3,...], a 3x3 list [[1,2,3],[4,1,2],[3,4,1]]
-    (read row by row), a string "123412341", or a dict holding one of those."""
+    A 3x3 grid [[top], [middle], [bottom]] is dropped middle row, then top,
+    then bottom, and each row right to left (index 2, 1, 0).
+    A flat list, a digit string, or a dict holding one of those is assumed
+    to already be in drop order and is read as-is."""
     numbers = []
     if isinstance(msg, dict):
         # e.g. {"grid": [...]}: use the first value that holds the numbers
@@ -79,8 +81,14 @@ def draw_numbers(msg):
                 return draw_numbers(value)
         return numbers
     if isinstance(msg, list):
-        for item in msg:
-            if isinstance(item, list):        # one row of the 3x3 grid
+        if len(msg) == 3 and all(isinstance(row, list) and len(row) == 3 for row in msg):
+            for r in C.ROW_ORDER:
+                row = msg[r]
+                for c in (2, 1, 0):
+                    numbers.append(row[c])
+            return numbers
+        for item in msg:                      # flat or irregular list
+            if isinstance(item, list):
                 for cell in item:
                     numbers.append(cell)
             else:
@@ -93,8 +101,22 @@ def draw_numbers(msg):
     return numbers
 
 
+def turn(net, motors, direction, ms):
+    """Spin in place at DRAW_SPEED for ms milliseconds, then stop.
+    direction: "l" or "r" (same signs as turn_calibrate.py)."""
+    if direction == "l":
+        motors.drive(-C.DRAW_SPEED, C.DRAW_SPEED)
+    else:
+        motors.drive(C.DRAW_SPEED, -C.DRAW_SPEED)
+    time.sleep_ms(ms)
+    motors.stop()
+    time.sleep_ms(300)      # let the robot settle before dropping
+    net.poll()              # keep MQTT alive after the turn
+
+
 def draw(net, motors, marble):
-    """Parked at the receptacle: drop the marbles in order to fill the grid."""
+    """Parked at the receptacle facing the middle row. Drops the middle row,
+    turns left to the top row, then turns right to the bottom row."""
     msg = wait_for_draw(net)
     if msg is None:
         return
@@ -116,8 +138,16 @@ def draw(net, motors, marble):
             len(colors), C.GRID_CELLS))
     print("  Drop order:", colors)
 
-    # Drop them one at a time
+    # Drop order is middle row (marbles 1-3), top row (4-6), bottom row (7-9).
+    # Turn only when moving to the next row.
     for i in range(len(colors)):
+        if i == 3:
+            print("  -> turning LEFT to the top row")
+            turn(net, motors, "l", C.TOP_MS)
+        elif i == 6:
+            print("  -> turning RIGHT to the bottom row")
+            turn(net, motors, "r", C.BOTTOM_MS)
+
         print("  Marble {}/{}: {}".format(i + 1, len(colors), colors[i].upper()))
         marble.load(colors[i])
         marble.drop()
@@ -146,7 +176,8 @@ def run_mission(net, motors, marble, plan):
     if nav.go_to_draw(net, motors):     # DOCK first, then DRAW
         draw(net, motors, marble)
 
-    net.set_state(C.DONE_STATE)
+    net.set_state(C.DOCK_ZONE)
+    nav.go_to(net, motors, C.DOCK_ZONE, C.DOCK_ARRIVE_CM, verbose)
     print("\nMission done.")
 
 

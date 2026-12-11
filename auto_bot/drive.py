@@ -2,7 +2,7 @@
 #   drive(left, right): each -1..1, + = forward. 0 = stop.
 #   Speeds map onto MIN_DUTY..MAX_DUTY so small numbers still move the robot.
 from machine import Pin, PWM
-import auto_bot.config as C
+import config as C
 
 
 def _clamp(x, lo, hi):

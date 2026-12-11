@@ -13,7 +13,7 @@
 #   go DRAW    -> goes to DOCK first, then straight to DRAW.
 import time
 import auto_bot.config as C
-from auto_bot.drive import Motors
+from drive import Motors
 from net import Net
 import nav
 

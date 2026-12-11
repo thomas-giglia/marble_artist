@@ -19,7 +19,7 @@ ZONES = {
     "B":    {"id": 27, "mode": "right"},    # loading zone B
     "C":    {"id": 18, "mode": "right"},    # loading zone C
     "DRAW": {"id": 12, "mode": "down"},     # drawing zone
-    "DOCK": {"id": 5,  "mode": "above"},   # loading dock (marker itself)
+    "DOCK": {"id": 5,  "mode": "above"},    # loading dock (marker itself)
 }
 
 ID_TO_ZONE = {z["id"]: name for name, z in ZONES.items()}

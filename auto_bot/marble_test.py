@@ -8,8 +8,8 @@
 # + / -: fine-tune RED_OFFSET_RAD, then copy the value into config.py.
 
 import auto_bot.config as C
-from auto_bot.marble import Marble
-from auto_bot.drive import Motors
+from marble import Marble
+from drive import Motors
 
 # Shortcuts: first letter (k = black) and slot numbers 1-4
 ALIASES = {"r": "red", "g": "green", "b": "blue", "k": "black"}

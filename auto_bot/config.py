@@ -112,6 +112,13 @@ KP_STEER_NEAR = 0.004
 TARGET_TIMEOUT_MS = 700 # no fresh camera reading this long -> stop and wait
 NAV_TIMEOUT_S = 90      # give up on a zone after this long
 
+# Drawing Config
+ROW_ORDER = (1, 0, 2)   # middle, then top, then bottom
+DRAW_SPEED = 0.06
+TOP_MS = 440
+BOTTOM_MS = 930
+
+
 # =====================================================================
 # DRAW zone approach  (nav.go_to_draw)
 # The robot goes to DOCK first, then drives straight to DRAW, so it
