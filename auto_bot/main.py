@@ -177,7 +177,7 @@ def run_mission(net, motors, marble, plan):
         draw(net, motors, marble)
 
     net.set_state(C.DOCK_ZONE)
-    nav.go_to(net, motors, C.DOCK_ZONE, C.DOCK_ARRIVE_CM, verbose)
+    nav.go_to(net, motors, C.DOCK_ZONE, C.DOCK_ARRIVE_CM, False)
     print("\nMission done.")
 
 
