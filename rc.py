@@ -4,7 +4,7 @@ import time
 from machine import Pin, PWM
 
 SPEED = 100
-ESCALATOR_SPEED = 40
+ESCALATOR_SPEED = 100
 
 
 class Motor:
@@ -30,7 +30,7 @@ pwm_b = PWM(Pin(5), freq=50, duty_u16=0)
 servos = (pwm_a, pwm_b)
 jobs = [None, None]
 
-MOVES = {b"w": (1, 1), b"s": (-1, -1), b"a": (-1, 1), b"d": (1, -1)}
+MOVES = {b"w": (1, 1), b"s": (-1, -1), b"a": (1, -1), b"d": (-1, 1)}
 
 
 def drive(l, r):
