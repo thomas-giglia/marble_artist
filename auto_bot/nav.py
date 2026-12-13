@@ -79,6 +79,13 @@ def go_to(net, motors, zone, arrive_cm=None, verbose=True):
         last_seq = net.target_seq
         d, t = tgt["d"], tgt["t"]
 
+        if tgt.get("r"):                      # camera says: still backing up
+            confirm = 0
+            motors.drive(-C.BACKUP_SPEED, -C.BACKUP_SPEED)   # straight back, no steering
+            if verbose:
+                print("  {}: backing up".format(zone))
+            continue
+
         if d <= arrive_cm:
             motors.stop()
             confirm += 1
@@ -99,18 +106,6 @@ def go_to(net, motors, zone, arrive_cm=None, verbose=True):
 
 
 
-# =====================================================================
-# DRAW zone: go to DOCK first, then DRAW
-# =====================================================================
-# Driving DOCK -> DRAW in a straight line makes the robot arrive at the
-# receptacle pointing the same way every time, so it lines up.
-def go_to_draw(net, motors, verbose=True):
-    """Drive to DOCK, then to DRAW. Returns True if both were reached."""
-    print("  DRAW: going to DOCK first")
-    net.set_state(C.DOCK_ZONE)
-    if not go_to(net, motors, C.DOCK_ZONE, C.DOCK_ARRIVE_CM, verbose):
-        return False
-    print("  DRAW: now to the receptacle")
-    net.set_state(C.DRAW_ZONE)
-    return go_to(net, motors, C.DRAW_ZONE, C.DRAW_ARRIVE_CM, verbose)
+
+
 

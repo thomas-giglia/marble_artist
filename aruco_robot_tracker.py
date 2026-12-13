@@ -5,6 +5,8 @@ import time
 import numpy as np
 import paho.mqtt.client as mqtt
 
+# ---------- Settings ----------
+
 ROBOT_ID = 42
 
 # Each zone: which marker it uses, and where the objective point is relative
@@ -50,6 +52,14 @@ SEND_HZ = 10                       # how often to publish
 
 current_state = ""                # latest state received from the robot
 
+BACKUP_CM = 10          # reverse this far at the start of each new leg
+BACKUP_TIMEOUT_S = 3    # give up on backing up after this long
+BACKUP_AFTER_FIRST = True   # don't back up on the very first leg (IDLE -> A)
+
+prev_zone = None
+backing = False
+backup_start = None
+backup_t0 = 0.0
 
 # ---------- MQTT ----------
 
@@ -190,7 +200,7 @@ def draw_arrow(frame, start, vec, length, color):
     cv2.arrowedLine(frame, (int(start[0]), int(start[1])), end, color, 2, tipLength=0.3)
 
 
-def build_payload(zone, m):
+def build_payload(zone, m, backing=False):
     """Compact JSON for the active zone only, e.g.
     {"z":"A","d":21,"b":135,"t":-40}
       z = zone name (A, B, C, DRAW, DOCK)
@@ -200,8 +210,10 @@ def build_payload(zone, m):
       t = turn needed for the robot to face the objective
           (+ = clockwise/right, - = counter-clockwise/left, -180..179)
     """
-    return json.dumps({"z": zone, "d": m["d"], "b": m["b"], "t": m["t"]},
-                      separators=(",", ":"))
+    p = {"z": zone, "d": m["d"], "b": m["b"], "t": m["t"]}
+    if backing:
+        p["r"] = 1
+    return json.dumps(p, separators=(",", ":"))
 
 
 # ---------- main loop ----------
@@ -251,6 +263,21 @@ while True:
     if robot is not None:
         r_heading = angle_cw(robot["up"])
 
+        # --- back-up phase: starts whenever the target zone changes ---
+        if active_zone != prev_zone:
+            if active_zone and (prev_zone or not BACKUP_AFTER_FIRST):
+                backing = True
+                backup_start = robot["center"].copy()
+                backup_t0 = time.time()
+            else:
+                backing = False
+            prev_zone = active_zone
+
+        if backing:
+            moved_cm = float(np.linalg.norm(robot["center"] - backup_start)) / robot["px_per_cm"]
+            if moved_cm >= BACKUP_CM or time.time() - backup_t0 > BACKUP_TIMEOUT_S:
+                backing = False
+
         # robot's drawing point: PEN_FORWARD_CM forward of the marker center
         pen = robot["center"] + robot["up"] * PEN_FORWARD_CM * robot["px_per_cm"]
         cv2.circle(frame, (int(pen[0]), int(pen[1])), 6, (0, 0, 255), -1)
@@ -296,7 +323,7 @@ while True:
         # publish only the zone the robot's state is asking about
         now = time.time()
         if active_zone in measurements and now - last_sent >= 1.0 / SEND_HZ:
-            client.publish(TOPIC_TARGET, build_payload(active_zone, measurements[active_zone]))
+            client.publish(TOPIC_TARGET, build_payload(active_zone, measurements[active_zone], backing))
             last_sent = now
     else:
         cv2.putText(frame, "Robot (ID 42) not visible", (10, 30),

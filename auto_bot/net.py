@@ -19,7 +19,8 @@ def parse_target(text):
     try:
         data = json.loads(text)
         return {"z": str(data["z"]).upper(), "d": float(data["d"]),
-                "b": float(data.get("b", 0)), "t": float(data["t"])}
+        "b": float(data.get("b", 0)), "t": float(data["t"]),
+        "r": int(data.get("r", 0))}
     except Exception:
         return None
 

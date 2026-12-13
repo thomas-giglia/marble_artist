@@ -105,6 +105,8 @@ DRIVE_MIN = 0.15
 DRIVE_MAX = 0.50
 KP_STEER = 0.004        # steering per degree of error (was 0.008: zigzag)
 
+BACKUP_SPEED = 0.4
+
 # Close in
 CREEP = 0.10            # slow forward/backward speed
 KP_STEER_NEAR = 0.004

@@ -173,7 +173,8 @@ def run_mission(net, motors, marble, plan):
             marble.drop()
 
     print("\n=== Drawing zone ===")
-    if nav.go_to_draw(net, motors):     # DOCK first, then DRAW
+    net.set_state(C.DRAW_ZONE)
+    if nav.go_to(net, motors, C.DRAW_ZONE, C.DRAW_ARRIVE_CM, verbose):     # DOCK first, then DRAW
         draw(net, motors, marble)
 
     net.set_state(C.DOCK_ZONE)
@@ -208,4 +209,5 @@ def main():
 
 
 main()
+
 
