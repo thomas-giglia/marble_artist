@@ -12,7 +12,7 @@ ROBOT_ID = 42
 # Each zone: which marker it uses, and where the objective point is relative
 # to that marker, in the marker's own frame ("right" / "down" / "center").
 LOADING_OFFSET_CM = 10    # loading zones: 10 cm to the right of the marker
-DRAWING_OFFSET_CM = 10    # drawing zone: 10 cm down from the marker
+DRAWING_OFFSET_CM = 11    # drawing zone: 10 cm down from the marker
 DOCK_OFFSET_CM = 20
 PEN_FORWARD_CM = 20    # robot's drawing point: 21.75 cm forward of marker center
 

@@ -43,9 +43,11 @@ def command(d, t):
     return fwd + steer, fwd - steer, mode
 
 
-def go_to(net, motors, zone, arrive_cm=None, verbose=True):
+def go_to(net, motors, zone, arrive_cm=None, verbose=True, backup=True):
     """Drive until the camera says we're at `zone` (within arrive_cm,
     default ARRIVE_CM). Returns True if we arrived, False on NAV_TIMEOUT_S.
+    backup: if True (default), reverse straight back while the camera sends
+    the back-up flag; if False, ignore the flag and drive normally.
     Motors are stopped either way."""
     if arrive_cm is None:
         arrive_cm = C.ARRIVE_CM
@@ -79,7 +81,7 @@ def go_to(net, motors, zone, arrive_cm=None, verbose=True):
         last_seq = net.target_seq
         d, t = tgt["d"], tgt["t"]
 
-        if tgt.get("r"):                      # camera says: still backing up
+        if backup and tgt.get("r"):       # camera says: still backing up
             confirm = 0
             motors.drive(-C.BACKUP_SPEED, -C.BACKUP_SPEED)   # straight back, no steering
             if verbose:
@@ -105,7 +107,19 @@ def go_to(net, motors, zone, arrive_cm=None, verbose=True):
                 zone, d, t, mode, left, right))
 
 
-
-
-
-
+# =====================================================================
+# DRAW zone: go to DOCK first, then DRAW
+# =====================================================================
+# Driving DOCK -> DRAW in a straight line makes the robot arrive at the
+# receptacle pointing the same way every time, so it lines up.
+def go_to_draw(net, motors, verbose=True):
+    """Drive to DOCK, then to DRAW. Returns True if both were reached."""
+    print("  DRAW: going to DOCK first")
+    net.set_state(C.DOCK_ZONE)
+    if not go_to(net, motors, C.DOCK_ZONE, C.DOCK_ARRIVE_CM, verbose, False):
+        return False
+    print("  DRAW: now to the receptacle")
+    net.set_state(C.DRAW_ZONE)
+    # backup=False keeps the straight DOCK -> DRAW alignment.
+    # Change to backup=True if you want it to reverse here too.
+    return go_to(net, motors, C.DRAW_ZONE, C.DRAW_ARRIVE_CM, verbose, backup=False)

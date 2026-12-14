@@ -161,10 +161,7 @@ def draw(net, motors, marble):
 
 def run_mission(net, motors, marble, plan):
 
-    print("\n=== Drawing zone ===")
-    net.set_state(C.DRAW_ZONE)
-    if nav.go_to(net, motors, C.DRAW_ZONE, C.DRAW_ARRIVE_CM):     # DOCK first, then DRAW
-        draw(net, motors, marble)
+
         
     for zone in C.DROP_ZONES:
         color = plan.get(zone)
@@ -177,7 +174,10 @@ def run_mission(net, motors, marble, plan):
             print("  Didn't reach {} - skipping the drop".format(zone))
         elif color and Marble.has(color):
             marble.drop()
-
+    print("\n=== Drawing zone ===")
+    net.set_state(C.DRAW_ZONE)
+    if nav.go_to_draw(net, motors):     # DOCK first, then DRAW
+        draw(net, motors, marble)
 
     net.set_state(C.DOCK_ZONE)
     nav.go_to(net, motors, C.DOCK_ZONE, C.DOCK_ARRIVE_CM, False)
@@ -211,5 +211,6 @@ def main():
 
 
 main()
+
 
 
